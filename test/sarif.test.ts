@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { allRules } from '../src/rules';
 import { toSarif } from '../src/sarif';
 import { Finding } from '../src/types';
 
@@ -32,5 +33,5 @@ test('maps warnings to the SARIF warning level', () => {
 test('produces an empty result list when there are no findings', () => {
   const sarif = toSarif([], { version: '1.0.0' });
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules!.length, 4);
+  assert.equal(sarif.runs[0].tool.driver.rules!.length, allRules.length);
 });

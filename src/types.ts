@@ -23,6 +23,8 @@ export interface RawFinding {
   /** 0-based character offset into the source. */
   offset: number;
   message: string;
+  /** Overrides the rule's severity for this finding. */
+  severity?: Severity;
 }
 
 export interface Rule {

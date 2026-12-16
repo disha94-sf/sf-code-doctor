@@ -47,7 +47,7 @@ export function scanSource(file: string, source: string, rules: Rule[] = allRule
     for (const raw of rule.check({ file, source })) {
       const { line, column } = toLineColumn(source, raw.offset);
       if (isSuppressed(lines, line, rule.id)) continue;
-      findings.push({ ruleId: rule.id, severity: rule.severity, file, line, column, message: raw.message });
+      findings.push({ ruleId: rule.id, severity: raw.severity ?? rule.severity, file, line, column, message: raw.message });
     }
   }
   return findings;
