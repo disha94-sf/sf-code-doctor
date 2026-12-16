@@ -3,6 +3,14 @@
 All notable changes to this project are listed here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- `retired-api-version` rule: reports API versions 30.0 and older (retired by
+  Salesforce in Summer '25) as errors, and 31.0–40.0 (retired from Summer '28)
+  as warnings, in `-meta.xml` files and `sfdx-project.json`.
+- Rules can now set the severity of each finding.
+
 ## [0.4.0] - 2026-11-25
 
 ### Added
