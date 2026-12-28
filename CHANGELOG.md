@@ -3,6 +3,15 @@
 All notable changes to this project are listed here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+- `--ignore <pattern>` skips files and folders that match a glob pattern
+  (`*`, `**`, `?`). It can be given more than once.
+- Settings can be kept in a `.sfcodedoctor.json` file (`ignore`, `rules`,
+  `failOn`), or in any file passed with `--config`. Command-line options take
+  priority. Unknown settings are reported instead of being silently ignored.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added
