@@ -52,6 +52,7 @@ sf-code-doctor --format json        # machine-readable output
 sf-code-doctor --format sarif       # for GitHub code scanning
 sf-code-doctor --rules hardcoded-id # run only some rules
 sf-code-doctor --fail-on never      # report, but never fail
+sf-code-doctor --ignore "**/staticresources/**"  # skip files (repeatable)
 sf-code-doctor --list-rules         # show all rules
 ```
 
@@ -81,6 +82,32 @@ Id fallbackQueue = '00G000000000001';
 ```
 
 Without a rule id, the comment turns off every rule for that line.
+
+### Settings file
+
+Put a `.sfcodedoctor.json` in the folder you run the tool from (usually the
+project root) to keep settings in the repo:
+
+```json
+{
+  "ignore": ["force-app/main/default/staticresources/**", "**/fflib_*.cls"],
+  "rules": ["hardcoded-id", "soql-dml-in-loop"],
+  "failOn": "warning"
+}
+```
+
+All settings are optional. Command-line options win over the file, and
+`--ignore` patterns are added to the file's list. Use `--config <file>` to read
+a different file.
+
+Ignore patterns are relative to the folder you run the tool from:
+
+| Pattern | Skips |
+| --- | --- |
+| `vendor` | any file or folder named `vendor`, at any depth |
+| `*.trigger` | every trigger |
+| `force-app/main/default/staticresources` | that folder and everything in it |
+| `**/fflib_*.cls` | fflib classes in any folder |
 
 ## Use it in GitHub Actions
 
@@ -136,6 +163,7 @@ const findings = scan('force-app', { rules: ['soql-dml-in-loop'] });
 - [x] Rule: test methods without assertions
 - [x] Rule: retired API versions in metadata files
 - [x] SARIF output for GitHub code scanning
+- [x] Ignore paths and a settings file
 
 Ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

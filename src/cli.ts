@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { allRules } from './rules';
+import { loadConfig } from './config';
 import { toSarif } from './sarif';
 import { scan } from './scanner';
 import { Finding } from './types';
@@ -18,9 +19,17 @@ Options:
   --fail-on <error|warning|never>
                            Exit with code 1 when a finding of this severity
                            or worse is found (default: error)
+  --ignore <pattern>       Skip matching files or folders (repeatable),
+                           e.g. --ignore "force-app/**/staticresources/**"
+  --config <file>          Read settings from this file (default:
+                           .sfcodedoctor.json in the current folder)
   --list-rules             Show every rule and exit
   -v, --version            Show the version
   -h, --help               Show this help
+
+Settings file (.sfcodedoctor.json):
+  { "ignore": ["**/staticresources/**"], "rules": ["hardcoded-id"], "failOn": "warning" }
+  Command-line options override it; --ignore patterns are added to its list.
 
 Suppress a finding with a comment on the line above it:
   // sf-code-doctor-disable-next-line hardcoded-id
@@ -29,8 +38,10 @@ Suppress a finding with a comment on the line above it:
 interface Options {
   target: string;
   format: 'text' | 'json' | 'sarif';
-  rules: string[];
-  failOn: 'error' | 'warning' | 'never';
+  rules?: string[];
+  failOn?: 'error' | 'warning' | 'never';
+  ignore: string[];
+  config?: string;
 }
 
 function version(): string {
@@ -39,7 +50,7 @@ function version(): string {
 }
 
 function parseArgs(argv: string[]): Options | string {
-  const opts: Options = { target: '.', format: 'text', rules: [], failOn: 'error' };
+  const opts: Options = { target: '.', format: 'text', ignore: [] };
   let targetSet = false;
 
   for (let i = 0; i < argv.length; i++) {
@@ -70,6 +81,12 @@ function parseArgs(argv: string[]): Options | string {
       }
       case '--rules':
         opts.rules = value().split(',').map((s) => s.trim()).filter(Boolean);
+        break;
+      case '--ignore':
+        opts.ignore.push(value());
+        break;
+      case '--config':
+        opts.config = value();
         break;
       case '--fail-on': {
         const v = value();
@@ -126,8 +143,14 @@ export function main(argv: string[]): number {
   }
 
   let findings: Finding[];
+  let failOn: 'error' | 'warning' | 'never';
   try {
-    findings = scan(parsed.target, { rules: parsed.rules });
+    const config = loadConfig(parsed.config);
+    failOn = parsed.failOn ?? config.failOn ?? 'error';
+    findings = scan(parsed.target, {
+      rules: parsed.rules ?? config.rules,
+      ignore: [...(config.ignore ?? []), ...parsed.ignore],
+    });
   } catch (e) {
     console.error((e as Error).message);
     return 2;
@@ -144,7 +167,7 @@ export function main(argv: string[]): number {
   }
 
   const failing = findings.some((f) =>
-    parsed.failOn === 'never' ? false : parsed.failOn === 'warning' ? true : f.severity === 'error',
+    failOn === 'never' ? false : failOn === 'warning' ? true : f.severity === 'error',
   );
   return failing ? 1 : 0;
 }

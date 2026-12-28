@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 
 // Tests run from dist/test, so the compiled CLI and the fixtures are found relative to it.
@@ -72,4 +74,48 @@ test('prints SARIF that GitHub code scanning can read', () => {
     },
     region: { startLine: 9, startColumn: 27 },
   });
+});
+
+// A small project with one problem in its own code and one in a vendored library.
+function makeProject(config?: object): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfcd-cli-'));
+  const write = (rel: string, content: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), content);
+  };
+  const hardcoded = "public with sharing class X { Id i = '001Dn00000AbCdE'; }";
+  write('force-app/main/default/classes/Mine.cls', hardcoded);
+  write('force-app/main/default/vendor/Lib.cls', hardcoded);
+  if (config) write('.sfcodedoctor.json', JSON.stringify(config));
+  return dir;
+}
+
+const runIn = (cwd: string, ...args: string[]) =>
+  spawnSync(process.execPath, [CLI, ...args, '--format', 'json'], { encoding: 'utf8', cwd });
+const files = (stdout: string) => JSON.parse(stdout).map((f: { file: string }) => f.file);
+
+test('--ignore skips matching files and can be repeated', () => {
+  const dir = makeProject();
+  assert.equal(files(runIn(dir, 'force-app').stdout).length, 2);
+  assert.deepEqual(files(runIn(dir, 'force-app', '--ignore', 'vendor').stdout), ['main/default/classes/Mine.cls']);
+  // Patterns are relative to the current folder, even when scanning a subfolder.
+  assert.deepEqual(files(runIn(dir, 'force-app', '--ignore', 'force-app/main/default/vendor/**').stdout), [
+    'main/default/classes/Mine.cls',
+  ]);
+  assert.equal(files(runIn(dir, '.', '--ignore', 'vendor', '--ignore', 'classes').stdout).length, 0);
+});
+
+test('.sfcodedoctor.json is read from the current folder', () => {
+  const dir = makeProject({ ignore: ['**/vendor/**'], failOn: 'never' });
+  const r = runIn(dir, '.');
+  assert.deepEqual(files(r.stdout), ['force-app/main/default/classes/Mine.cls']);
+  assert.equal(r.status, 0, 'failOn from the config file applies');
+  assert.equal(runIn(dir, '.', '--fail-on', 'error').status, 1, 'command-line options win');
+});
+
+test('a broken config file is reported with exit code 2', () => {
+  const dir = makeProject({ ignores: ['vendor'] });
+  const r = runIn(dir, '.');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Unknown setting "ignores"/);
 });

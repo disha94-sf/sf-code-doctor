@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { toLineColumn } from './apex';
+import { globToRegExp, isIgnored } from './glob';
 import { allRules } from './rules';
 import { Finding, Rule } from './types';
 
@@ -10,17 +11,23 @@ const SUPPRESS = /sf-code-doctor-disable-next-line\b([^\n]*)/;
 export interface ScanOptions {
   /** Only run the rules with these ids. Runs every rule when empty or missing. */
   rules?: string[];
+  /** Glob patterns of files and folders to skip, relative to `ignoreRoot`. */
+  ignore?: string[];
+  /** Folder that ignore patterns are relative to (default: the current folder). */
+  ignoreRoot?: string;
 }
 
-function listFiles(target: string): string[] {
+function listFiles(target: string, skip: (p: string) => boolean = () => false): string[] {
   const stat = fs.statSync(target);
-  if (stat.isFile()) return [target];
+  if (stat.isFile()) return skip(target) ? [] : [target];
   const files: string[] = [];
   for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
+    const full = path.join(target, entry.name);
+    if (skip(full)) continue;
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) files.push(...listFiles(path.join(target, entry.name)));
+      if (!SKIP_DIRS.has(entry.name)) files.push(...listFiles(full, skip));
     } else if (entry.isFile()) {
-      files.push(path.join(target, entry.name));
+      files.push(full);
     }
   }
   return files;
@@ -67,8 +74,12 @@ export function scan(target: string, options: ScanOptions = {}): Finding[] {
   const rules = selectRules(options.rules);
   const root = fs.statSync(target).isFile() ? path.dirname(target) : target;
   const findings: Finding[] = [];
+  const patterns = (options.ignore ?? []).map(globToRegExp);
+  const ignoreRoot = options.ignoreRoot ?? process.cwd();
+  const skip = (p: string) =>
+    patterns.length > 0 && isIgnored(path.relative(ignoreRoot, p).split(path.sep).join('/'), patterns);
 
-  for (const file of listFiles(target)) {
+  for (const file of listFiles(target, skip)) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     if (!rules.some((r) => r.appliesTo(relative))) continue;
     findings.push(...scanSource(relative, fs.readFileSync(file, 'utf8'), rules));
