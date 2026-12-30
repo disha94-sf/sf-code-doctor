@@ -3,6 +3,12 @@
 All notable changes to this project are listed here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- `see-all-data` rule (warning): finds Apex tests that use
+  `@IsTest(SeeAllData=true)`, on a class or a method.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
