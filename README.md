@@ -70,6 +70,7 @@ sf-code-doctor --list-rules         # show all rules
 | `soql-dml-in-loop` | SOQL/SOSL queries, `Database.query`, DML statements (`insert`, `update`, …) and `Database.*` DML methods inside `for`, `while` and `do` loops. These hit governor limits once data grows. The SOQL for-loop (`for (Account a : [SELECT …])`) is allowed. |
 | `missing-sharing` *(warning)* | Apex classes that run queries or DML but don't say `with sharing`, `without sharing` or `inherited sharing`, so record access isn't enforced on purpose. Test classes, and classes that never touch records, are skipped. |
 | `test-without-assert` *(warning)* | Test methods that never check a result. They pass even when the code is broken and only inflate coverage. Counts `System.assert*`, `Assert.*`, and helper calls whose name contains `assert`, `verify` or `expect` (e.g. fflib `mocks.verify`). |
+| `see-all-data` *(warning)* | Tests marked `@IsTest(SeeAllData=true)`. They read the org's real records, so they pass in one org and fail in another, and they slow down deployments. Create the test data in the test or a `@TestSetup` method. For the standard price book, use `Test.getStandardPricebookId()`. |
 | `retired-api-version` | `<apiVersion>` in metadata files and `sourceApiVersion` in `sfdx-project.json`. **Error** for versions 30.0 and older, which Salesforce retired in Summer '25. **Warning** for 31.0–40.0, which are unsupported from Summer '27 and retired from Summer '28. |
 
 ### Turning a finding off
